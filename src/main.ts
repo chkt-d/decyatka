@@ -1,4 +1,6 @@
 import './style.css'
+import './connection.css'
+import { makeEffect } from './connection.ts'
 import { WIDTH, deal, hint, match, refill, status, type Pair, type Position } from './game.ts'
 import { advance, dayKey, load, persist, start, undo } from './storage.ts'
 import { icon, type Icon } from './icons.ts'
@@ -127,7 +129,7 @@ function render(animateFrom = Infinity, removed: number[] = []) {
   restoreMessage()
   if (done) terminalTimer = window.setTimeout(() => {
     if (!dialog.open) finish()
-  }, motion.matches ? 0 : 490)
+  }, motion.matches ? 0 : 660)
   store()
 }
 
@@ -140,15 +142,18 @@ function reveal(i: number) {
   }
 }
 
-function sparkle(i: number, label: string) {
-  if (motion.matches) return
-  const rect = cell(i).getBoundingClientRect()
-  const fx = document.createElement('span')
-  fx.className = 'spark'
-  fx.textContent = label
-  fx.style.cssText = `left:${rect.left + rect.width / 2}px;top:${rect.top + rect.height / 2}px`
-  document.body.append(fx)
-  window.setTimeout(() => fx.remove(), 850)
+function playEffect(effect: SVGSVGElement, points: number) {
+  board.append(effect)
+  // Keep the score out of the way of the pair and its connection.
+  const badge = document.createElement('span')
+  badge.className = 'score-gain'
+  badge.setAttribute('aria-hidden', 'true')
+  badge.textContent = '+' + points
+  el('score').append(badge)
+  window.setTimeout(() => {
+    effect.remove()
+    badge.remove()
+  }, 720)
 }
 
 function choose(i: number) {
@@ -176,8 +181,7 @@ function choose(i: number) {
     return
   }
   const keyboard = document.activeElement === cell(i) && cell(i).matches(':focus-visible')
-  sparkle(selected, '✦')
-  sparkle(i, '+' + pair.points)
+  const effect = motion.matches ? null : makeEffect(board, r.current.board, selected, i, pair.removed)
   advance(r, pair.position)
   const state = status(r.current)
   if (!save.active) save.best = Math.max(save.best, r.current.score)
@@ -191,6 +195,7 @@ function choose(i: number) {
   vibrate(state === 'refill' || state === 'lost' ? [20, 45, 20, 45, 20] : 15)
   speak('Плюс ' + pair.points + '. Счёт ' + r.current.score)
   render(Infinity, pair.removed)
+  if (effect) playEffect(effect, pair.points)
   if (keyboard) focusNear(i)
 }
 

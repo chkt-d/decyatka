@@ -192,6 +192,7 @@ main {
   box-shadow: inset 0 2px 4px #52276622;
 }
 #board {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
   padding: 1.45cqw;
@@ -232,7 +233,7 @@ main {
 }
 .tile.wrong { animation: wrong .32s ease }
 .pop { animation: pop .22s ease-out backwards }
-.fall { animation: shift .2s ease-out }
+.fall { animation: shift .18s .24s ease-out backwards; z-index: 1 }
 .actions {
   min-height: 78px;
   height: 20cqw;
@@ -299,15 +300,6 @@ main {
   pointer-events: none;
   box-shadow: 0 3px 15px #32154622;
 }
-.spark {
-  position: fixed;
-  pointer-events: none;
-  font-size: 24px;
-  font-weight: 1000;
-  color: #a346c9;
-  text-shadow: -2px 0 #fff, 0 2px #fff, 2px 0 #fff, 0 -2px #fff;
-  animation: sparkle .8s both;
-}
 #daily-mode { justify-content: space-between; font-size: max(13px, 3cqw); padding: 1cqw 5cqw 0; color: var(--accent) }
 #back { height: 40px }
 #back .icon { width: 18px }
@@ -370,10 +362,9 @@ strong { font-weight: 900 }
 .result h2 { margin-right: 0 }
 .result p:last-child { color: var(--muted); margin-top: 3px }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.85) } }
-@keyframes shift { from { transform: translateY(calc(10.16cqw * var(--shift))) } }
+@keyframes shift { from { transform: translateY(calc((100% + var(--row-gap, .94cqw)) * var(--shift))) } }
 @keyframes hint { to { filter: brightness(1.075); transform: translateY(-2px) } }
 @keyframes wrong { 25%,75% { background-color: #ffcab9; color: #962e2e; transform: translateX(-3px) } 50% { transform: translateX(3px) } }
-@keyframes sparkle { 0% { opacity: 0; transform: translate(-50%,-20%) scale(.6) } 23%,62% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%,-160%) scale(1.05) } }
 @media (hover: hover) {
   button:enabled:hover { filter: brightness(1.05) }
   .tile:enabled:hover:not(.chosen,.hinted) { background: var(--secondary); transform: translateY(-1px) }
@@ -425,7 +416,7 @@ strong { font-weight: 900 }
   #scroll { max-height: min(103.7cqw, max(130px, calc(var(--available) - 182px))) }
   .tile,.empty { aspect-ratio: .91 }
   #add { height: 13.5cqw }
-  #board { row-gap: 1.25cqw }
+  #board { --row-gap: 1.25cqw; row-gap: var(--row-gap) }
   .stats .icon { width: 8cqw; height: 8cqw }
 }
 @media (max-height: 720px) {

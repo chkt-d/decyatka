@@ -1,0 +1,121 @@
+/* The tile grid owns this overlay. Redrawing the grid also cancels old effects. */
+.connection {
+  --magic: #9951e7;
+  --light: #fff3ff;
+  --fill: #8c45d3;
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: auto;
+  display: block;
+  fill: var(--magic);
+  overflow: hidden;
+  pointer-events: none;
+}
+.connection.ten { --magic: #f063ae; --light: #fff2a1; --fill: #cc397f }
+[data-theme=dark] .connection.twins { --magic: #d29aff }
+[data-theme=dark] .connection.ten { --magic: #ff90cb }
+.connection text { text-anchor: middle; fill: white; font-weight: 950 }
+.connection .ribbon {
+  fill: none;
+  stroke-linecap: round;
+  animation: thread 510ms ease-out both;
+}
+.connection .ribbon path {
+  stroke-dasharray: calc(var(--length) * 1.2);
+  animation: draw var(--travel) var(--delay) ease-in-out both;
+}
+.comet {
+  fill: white;
+  stroke: var(--magic);
+  stroke-width: .13;
+  animation: travel var(--travel) var(--delay) ease-in-out both;
+}
+.vanish {
+  fill: var(--fill);
+  animation: dissolve 255ms cubic-bezier(.44,0,.7,.46) both;
+}
+.vanish rect, .seal circle {
+  stroke: var(--light);
+  stroke-width: 2;
+}
+.seal {
+  fill: var(--fill);
+  animation: blossom 400ms var(--delay) ease-out both;
+}
+.gate {
+  fill: var(--light);
+  stroke: var(--magic);
+  stroke-width: 3;
+  animation: blossom 390ms 55ms ease-out both;
+}
+.wave {
+  stroke: var(--magic);
+  stroke-width: 2;
+  fill: none;
+  animation: ripple 355ms var(--delay) ease-out both;
+}
+.mote { animation: scatter 430ms var(--delay) ease-out both }
+.mote path { stroke: var(--light); stroke-width: .14 }
+.ten .mote path { fill: #ffba37; stroke: #fff4bd }
+.sweep { fill: var(--magic); animation: clear-row 350ms 80ms ease-out both }
+#score { position: relative }
+.score-gain {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  font-size: max(15px, 3.8cqw);
+  padding: .12em .38em;
+  color: white;
+  background: #9c4ed9;
+  border: 1px solid #ffe4ff;
+  border-radius: 2em;
+  z-index: 1;
+  animation: gain 700ms ease-out both;
+}
+@keyframes thread {
+  from, 74% { opacity: 1 }
+  to { opacity: 0 }
+}
+@keyframes draw { from { stroke-dashoffset: calc(var(--length) * 1.2) } to { stroke-dashoffset: 0 } }
+@keyframes travel {
+  from { transform: translateX(0); opacity: 0 }
+  16%, 92% { opacity: 1 }
+  to { transform: translateX(var(--length)); opacity: 0 }
+}
+@keyframes dissolve {
+  from { transform: scale(1) }
+  35% { transform: scale(1.03); opacity: 1 }
+  to { transform: scale(.1); opacity: 0 }
+}
+@keyframes blossom {
+  from { transform: scale(.12); opacity: 0 }
+  24% { transform: scale(1.1); opacity: 1 }
+  38%, 66% { transform: scale(1); opacity: 1 }
+  to { transform: scale(.72); opacity: 0 }
+}
+@keyframes ripple {
+  from { transform: scale(.24); opacity: 0 }
+  12% { opacity: 1 }
+  to { transform: scale(1.15); opacity: 0 }
+}
+@keyframes scatter {
+  from { transform: translateY(0) scale(.2); opacity: 0 }
+  30% { opacity: 1; transform: translateY(calc(var(--radius) * .64)) scale(1) }
+  to { transform: translateY(var(--radius)) scale(.25); opacity: 0 }
+}
+@keyframes clear-row {
+  from { transform: scaleX(0); opacity: 0 }
+  46% { transform: scaleX(1); opacity: .43 }
+  to { transform: scaleY(.1); opacity: 0 }
+}
+@keyframes gain {
+  from { transform: translate(-50%, 0) scale(.7); opacity: 0 }
+  27%, 68% { transform: translate(-50%, -98%); opacity: 1 }
+  to { transform: translate(-50%, -145%); opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection,.score-gain { display: none }
+}
