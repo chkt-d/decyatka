@@ -1,0 +1,350 @@
+import './style.css'
+import { WIDTH, deal, hint, match, refill, status, type Pair, type Position } from './game.ts'
+import { advance, dayKey, load, persist, start, undo } from './storage.ts'
+import { icon, type Icon } from './icons.ts'
+import { calendar, confirmRestart, dateLabel, number, result, rules, settings } from './dialogs.ts'
+import { play } from './audio.ts'
+
+const el = (id: string) => document.getElementById(id)!
+const button = (id: string) => el(id) as HTMLButtonElement
+const board = el('board')
+const scroll = el('scroll')
+const dialog = document.querySelector('dialog')!
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const dark = matchMedia('(prefers-color-scheme: dark)')
+const key = 'desyatka:v1:' + new URL('.', location.href).pathname
+const save = load(key)
+const run = () => save.active ? save.daily[save.active] : save.classic
+let saved = true
+let selected = -1
+let suggestion: Pair | null = null
+let month = new Date()
+month.setDate(1)
+let offline = import.meta.env.PROD ? 'Подготовка к игре без сети…' : 'Режим разработки'
+let noticeTimer = 0
+let terminalTimer = 0
+let screen = ''
+const cell = (i: number) => board.children[i] as HTMLButtonElement
+const sound = (...tones: number[]) => { if (save.sound) play(tones) }
+const vibrate = (pattern: number | number[]) => { if (save.vibration) navigator.vibrate?.(pattern) }
+const speak = (text: string) => { el('announcement').textContent = text }
+
+document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i => {
+  i.outerHTML = icon(i.dataset.icon as Icon)
+})
+
+function theme() {
+  const night = save.theme === 'dark' || (save.theme === 'auto' && dark.matches)
+  document.documentElement.dataset.theme = night ? 'dark' : 'light'
+  document.querySelector('meta[name=theme-color]')!.setAttribute('content', night ? '#301d50' : '#8053a9')
+  const s = button('sound')
+  s.innerHTML = icon(save.sound ? 'sound' : 'muted')
+  s.setAttribute('aria-pressed', String(save.sound))
+  s.title = save.sound ? 'Выключить звук' : 'Включить звук'
+}
+
+function notice(text = '', duration = 0) {
+  clearTimeout(noticeTimer)
+  el('message').hidden = !text
+  el('message').textContent = text
+  if (duration) noticeTimer = window.setTimeout(restoreMessage, duration)
+}
+
+function restoreMessage() {
+  const state = status(run().current)
+  notice(state === 'refill' ? 'Пар нет. Добавьте цифры' :
+    state === 'lost' ? 'Ходов больше нет' : state === 'cleared' ? 'Поле очищено!' : '')
+}
+
+function store() {
+  const ok = persist(key, save)
+  if (saved && !ok) notice('Не удалось сохранить игру', 3200)
+  saved = ok
+}
+
+function show(name: string, content: string) {
+  screen = name
+  el('content').innerHTML = content
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop = 0
+}
+
+function finish() {
+  const p = run().current
+  const s = status(p)
+  if (s === 'lost' || s === 'cleared') {
+    show('result', result(p, save.active, s === 'cleared', !!run().history.length))
+  }
+}
+
+function updateSelection() {
+  board.querySelectorAll('.chosen,.hinted,.wrong').forEach(node => {
+    node.classList.remove('chosen', 'hinted', 'wrong')
+    node.setAttribute('aria-pressed', 'false')
+  })
+  if (selected !== -1) {
+    cell(selected).classList.add('chosen')
+    cell(selected).setAttribute('aria-pressed', 'true')
+  }
+  suggestion?.forEach(i => cell(i).classList.add('hinted'))
+}
+
+function render(animateFrom = Infinity, removed: number[] = []) {
+  clearTimeout(terminalTimer)
+  selected = -1
+  suggestion = null
+  const p = run().current
+  const state = status(p)
+  const done = state === 'cleared' || state === 'lost'
+  el('daily-mode').hidden = !save.active
+  el('date').textContent = save.active ? 'Задача · ' + dateLabel(save.active) : ''
+  el('stage').textContent = String(p.stage)
+  el('score').textContent = number(p.score)
+  const record = save.active ? Math.max(save.completed[save.active] ?? 0, p.score) : save.best
+  el('best').textContent = number(record)
+  el('game').classList.toggle('long-score', Math.max(record, p.score) >= 10000)
+  el('remaining').textContent = String(p.refills)
+  button('undo').disabled = !run().history.length || state === 'cleared'
+  button('add').disabled = p.refills === 0 || done
+  button('add').setAttribute('aria-label', 'Добавить цифры. Осталось ' + p.refills)
+  button('add').classList.toggle('prompt', state === 'refill')
+  button('hint').disabled = state === 'refill'
+  button('hint').innerHTML = done ? icon('next') + 'Итоги' : icon('bulb') + 'Подсказка'
+  const size = Math.max(8, Math.ceil(p.board.length / WIDTH)) * WIDTH
+  const items = []
+  for (let i = 0; i < size; i++) {
+    const v = p.board[i]
+    const row = Math.floor(i / WIDTH)
+    const offset = removed.reduceRight((n, r) => n + Number(row + n >= r), 0)
+    const className = v && i >= animateFrom ? 'pop' : offset && i < p.board.length ? 'fall' : ''
+    const style = className === 'pop' ? 'animation-delay:' + Math.min(i - animateFrom, 45) * 7 + 'ms' :
+      className === 'fall' ? '--shift:' + offset : ''
+    items.push(v ? `<button class="tile ${className}" style="${style}" data-i="${i}" aria-pressed="false"
+      aria-label="${v}, строка ${row + 1}, столбец ${i % WIDTH + 1}">${v}</button>`
+      : '<span class="empty" aria-hidden="true"></span>')
+  }
+  board.innerHTML = items.join('')
+  restoreMessage()
+  if (done) terminalTimer = window.setTimeout(() => {
+    if (!dialog.open) finish()
+  }, motion.matches ? 0 : 490)
+  store()
+}
+
+function reveal(i: number) {
+  const c = cell(i)
+  if (!c) return
+  const top = c.offsetTop
+  if (top < scroll.scrollTop || top + c.offsetHeight > scroll.scrollTop + scroll.clientHeight) {
+    scroll.scrollTo({ top: top - scroll.clientHeight / 3, behavior: motion.matches ? 'auto' : 'smooth' })
+  }
+}
+
+function sparkle(i: number, label: string) {
+  if (motion.matches) return
+  const rect = cell(i).getBoundingClientRect()
+  const fx = document.createElement('span')
+  fx.className = 'spark'
+  fx.textContent = label
+  fx.style.cssText = `left:${rect.left + rect.width / 2}px;top:${rect.top + rect.height / 2}px`
+  document.body.append(fx)
+  window.setTimeout(() => fx.remove(), 850)
+}
+
+function choose(i: number) {
+  const r = run()
+  if (!r.current.board[i]) return
+  if (selected === -1 || selected === i) {
+    selected = selected === i ? -1 : i
+    if (selected === -1 || !suggestion?.includes(i)) suggestion = null
+    updateSelection()
+    sound(494)
+    vibrate(8)
+    if (suggestion) reveal(suggestion[0] === i ? suggestion[1] : suggestion[0])
+    return
+  }
+  const pair = match(r.current, selected, i)
+  if (!pair) {
+    const prev = selected
+    suggestion = null
+    selected = i
+    updateSelection()
+    cell(prev).classList.add('wrong')
+    speak('Пара не подходит')
+    vibrate([14, 25, 14])
+    sound(233)
+    return
+  }
+  const keyboard = document.activeElement === cell(i) && cell(i).matches(':focus-visible')
+  sparkle(selected, '✦')
+  sparkle(i, '+' + pair.points)
+  advance(r, pair.position)
+  const state = status(r.current)
+  if (!save.active) save.best = Math.max(save.best, r.current.score)
+  else if (state === 'cleared') {
+    save.completed[save.active] = Math.max(save.completed[save.active] || 0, r.current.score)
+    r.history = []
+  }
+  if (state === 'cleared') sound(523, 659, 784, 1047)
+  else if (pair.removed.length) sound(587, 740, 880)
+  else sound(659, 880)
+  vibrate(state === 'refill' || state === 'lost' ? [20, 45, 20, 45, 20] : 15)
+  speak('Плюс ' + pair.points + '. Счёт ' + r.current.score)
+  render(Infinity, pair.removed)
+  if (keyboard) focusNear(i)
+}
+
+function focusNear(index: number) {
+  const tiles = Array.from(board.querySelectorAll<HTMLButtonElement>('button'))
+  const target = tiles.find(tile => Number(tile.dataset.i) >= index) ?? tiles.at(-1)
+  target?.focus({ preventScroll: true })
+  if (target) reveal(Number(target.dataset.i))
+}
+
+function commit(position: Position) {
+  const oldSize = run().current.board.length
+  advance(run(), position)
+  render(oldSize)
+  reveal(oldSize)
+  vibrate(18)
+  sound(392, 494, 587)
+}
+
+function resetView() {
+  dialog.close()
+  scroll.scrollTop = 0
+  render(0)
+}
+
+function goClassic() {
+  save.active = ''
+  resetView()
+}
+
+function goDay(day: string) {
+  save.active = day
+  save.daily[day] ??= start(day)
+  resetView()
+}
+
+function rewind() {
+  undo(run())
+  render()
+  sound(440, 349)
+}
+
+board.addEventListener('click', event => {
+  const tile = (event.target as Element).closest<HTMLElement>('[data-i]')
+  if (tile) choose(Number(tile.dataset.i))
+  else if (selected >= 0) {
+    selected = -1
+    suggestion = null
+    updateSelection()
+  }
+})
+board.addEventListener('keydown', event => {
+  const i = Number((event.target as HTMLElement).dataset.i)
+  const step = new Map([['ArrowLeft', -1], ['ArrowRight', 1], ['ArrowDown', WIDTH], ['ArrowUp', -WIDTH]]).get(event.key)
+  if (step) {
+    event.preventDefault()
+    for (let j = i + step; j >= 0 && j < run().current.board.length; j += step) {
+      if (run().current.board[j]) { focusNear(j); break }
+    }
+  }
+})
+
+button('add').onclick = () => {
+  const next = refill(run().current)
+  if (next) commit(next)
+}
+button('undo').onclick = rewind
+button('hint').onclick = () => {
+  const r = run()
+  const pair = hint(r.current, r.seed, selected)
+  if (!pair) { finish(); return }
+  suggestion = pair
+  if (!pair.includes(selected)) selected = -1
+  updateSelection()
+  reveal(selected === pair[0] ? pair[1] : pair[0])
+  speak(pair.map(i => cell(i).getAttribute('aria-label')).join(' и '))
+  sound(523, 659)
+}
+function toggleSound() {
+  save.sound = !save.sound
+  theme()
+  store()
+  sound(659)
+}
+function openSettings() { show('settings', settings(save, offline, saved)) }
+function showMonth() { show('calendar', calendar(save, month)) }
+function openCalendar() {
+  month = new Date()
+  month.setDate(1)
+  showMonth()
+}
+
+button('back').onclick = goClassic
+button('daily').onclick = openCalendar
+button('settings').onclick = openSettings
+button('sound').onclick = toggleSound
+button('rules').onclick = () => show('rules', rules)
+
+dialog.addEventListener('click', event => {
+  const action = (event.target as Element).closest<HTMLElement>('[data-action]')
+  if (event.target === dialog) { dialog.close(); return }
+  if (!action) return
+  const id = action.dataset.action!
+  switch (id) {
+    case 'close': dialog.close(); break
+    case 'light': case 'dark': case 'auto':
+      save.theme = id; theme(); store(); openSettings(); break
+    case 'sound': toggleSound(); openSettings(); break
+    case 'vibration': save.vibration = !save.vibration; vibrate(25); store(); openSettings(); break
+    case 'confirm': show('confirm', confirmRestart(save.active)); break
+    case 'new': case 'reset-day':
+      if (save.active) save.daily[save.active] = start(save.active)
+      else save.classic = start()
+      resetView()
+      break
+    case 'next-stage': {
+      const r = run()
+      const p = r.current
+      r.current = deal(r.seed, p.stage + 1, p.score).position
+      r.history = []
+      resetView()
+      break
+    }
+    case 'undo': dialog.close(); rewind(); break
+    case 'prev': case 'next':
+      month.setMonth(month.getMonth() + (id === 'prev' ? -1 : 1))
+      showMonth()
+      break
+    case 'day': goDay(action.dataset.day!); break
+    case 'today': goDay(dayKey()); break
+    case 'classic': goClassic(); break
+    case 'calendar': openCalendar(); break
+  }
+})
+
+dark.addEventListener('change', theme)
+theme()
+render()
+if (import.meta.env.PROD) {
+  const ready = (message: string) => {
+    offline = message
+    if (screen === 'settings' && el('offline')) el('offline').textContent = message
+  }
+  if ('serviceWorker' in navigator) {
+    const failed = () => ready('Офлайн-режим недоступен. Проверьте сеть и обновите страницу.')
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(registration => {
+        const worker = registration.installing
+        worker?.addEventListener('statechange', () => {
+          if (!registration.active && worker.state === 'redundant') failed()
+        })
+        return navigator.serviceWorker.ready
+      })
+      .then(() => ready('Готово к игре без интернета'))
+      .catch(failed)
+  } else ready('Офлайн-режим требует HTTPS и Service Worker')
+}

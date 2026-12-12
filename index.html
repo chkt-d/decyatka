@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8053a9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Десятка">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Десятка — числовая головоломка. Собирайте равные цифры и пары с суммой 10. Играйте без интернета.">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>Десятка — числовые пары</title>
+</head>
+<body>
+  <div id="landscape" aria-hidden="true"><img src="./lavender.png" alt=""></div>
+  <header>
+    <h1><img src="./mark.svg" alt="" width="58" height="49">Десятка</h1>
+    <nav aria-label="Меню">
+      <button id="daily" class="glass" aria-label="Задача дня"><i data-icon="day"></i><span>Задача дня</span></button>
+      <button id="sound" class="glass" aria-label="Звук"></button>
+      <button id="rules" class="glass" aria-label="Как играть" title="Как играть"><i data-icon="help"></i></button>
+      <button id="settings" class="glass" aria-label="Настройки" title="Настройки"><i data-icon="gear"></i></button>
+    </nav>
+  </header>
+  <main>
+    <section id="game" aria-label="Игра">
+      <div id="daily-mode" hidden><button id="back"><i data-icon="back"></i> Классика</button><span id="date"></span></div>
+      <div class="stats">
+        <div><i data-icon="stage"></i><div>Этап<strong id="stage">1</strong></div></div>
+        <div class="score"><i data-icon="star"></i><div>Счёт<strong id="score">0</strong></div></div>
+        <div><i data-icon="trophy"></i><div>Рекорд<strong id="best">0</strong></div></div>
+      </div>
+      <div class="field">
+        <div id="scroll"><div id="board" role="group" aria-label="Игровое поле"></div></div>
+        <div id="message" role="status" hidden></div>
+      </div>
+      <div class="actions">
+        <button id="undo" class="side"><i data-icon="undo"></i>Отменить</button>
+        <button id="add" class="primary"><i data-icon="plus"></i>Добавить <span id="remaining"></span></button>
+        <button id="hint" class="side"><i data-icon="bulb"></i>Подсказка</button>
+      </div>
+    </section>
+  </main>
+  <div id="announcement" class="sr" aria-live="polite"></div>
+  <dialog aria-labelledby="modal-title">
+    <div class="sheet">
+      <button class="close" aria-label="Закрыть" data-action="close"><i data-icon="close"></i></button>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
