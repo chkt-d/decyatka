@@ -20,6 +20,7 @@ const run = () => save.active ? save.daily[save.active] : save.classic
 let saved = true
 let selected = -1
 let suggestion: Pair | null = null
+let press: { target: EventTarget | null; top: number } | null = null
 let month = new Date()
 month.setDate(1)
 let offline = import.meta.env.PROD ? 'Подготовка к игре без сети…' : 'Режим разработки'
@@ -91,8 +92,9 @@ function updateSelection() {
   suggestion?.forEach(i => cell(i).classList.add('hinted'))
 }
 
-function render(animateFrom = Infinity, removed: number[] = []) {
+function render(animateFrom = Infinity, removed: number[] = [], erased?: Pair) {
   clearTimeout(terminalTimer)
+  const top = scroll.scrollTop
   selected = -1
   suggestion = null
   const p = run().current
@@ -112,6 +114,26 @@ function render(animateFrom = Infinity, removed: number[] = []) {
   button('add').classList.toggle('prompt', state === 'refill')
   button('hint').disabled = state === 'refill'
   button('hint').innerHTML = done ? icon('next') + 'Итоги' : icon('bulb') + 'Подсказка'
+  if (erased && !removed.length) {
+    // Keep the surrounding rows in place, including the ones above the viewport.
+    board.querySelector('.connection')?.remove()
+    for (const i of erased) cell(i).outerHTML = emptyCell
+    updateSelection()
+  } else {
+    renderBoard(p, animateFrom, removed)
+  }
+  // A shorter board clamps this to its new bottom automatically.
+  if (scroll.scrollTop !== top) scroll.scrollTop = top
+  restoreMessage()
+  if (done) terminalTimer = window.setTimeout(() => {
+    if (!dialog.open) finish()
+  }, motion.matches ? 0 : 660)
+  store()
+}
+
+const emptyCell = '<span class="empty" aria-hidden="true"></span>'
+
+function renderBoard(p: Position, animateFrom: number, removed: number[]) {
   const size = Math.max(8, Math.ceil(p.board.length / WIDTH)) * WIDTH
   const items = []
   for (let i = 0; i < size; i++) {
@@ -123,14 +145,9 @@ function render(animateFrom = Infinity, removed: number[] = []) {
       className === 'fall' ? '--shift:' + offset : ''
     items.push(v ? `<button class="tile ${className}" style="${style}" data-i="${i}" aria-pressed="false"
       aria-label="${v}, строка ${row + 1}, столбец ${i % WIDTH + 1}">${v}</button>`
-      : '<span class="empty" aria-hidden="true"></span>')
+      : emptyCell)
   }
   board.innerHTML = items.join('')
-  restoreMessage()
-  if (done) terminalTimer = window.setTimeout(() => {
-    if (!dialog.open) finish()
-  }, motion.matches ? 0 : 660)
-  store()
 }
 
 function reveal(i: number) {
@@ -156,7 +173,7 @@ function playEffect(effect: SVGSVGElement, points: number) {
   }, 720)
 }
 
-function choose(i: number) {
+function choose(i: number, keyboard: boolean) {
   const r = run()
   if (!r.current.board[i]) return
   if (selected === -1 || selected === i) {
@@ -165,7 +182,6 @@ function choose(i: number) {
     updateSelection()
     sound(494)
     vibrate(8)
-    if (suggestion) reveal(suggestion[0] === i ? suggestion[1] : suggestion[0])
     return
   }
   const pair = match(r.current, selected, i)
@@ -180,7 +196,6 @@ function choose(i: number) {
     sound(233)
     return
   }
-  const keyboard = document.activeElement === cell(i) && cell(i).matches(':focus-visible')
   const effect = motion.matches ? null : makeEffect(board, r.current.board, selected, i, pair.removed)
   advance(r, pair.position)
   const state = status(r.current)
@@ -194,7 +209,7 @@ function choose(i: number) {
   else sound(659, 880)
   vibrate(state === 'refill' || state === 'lost' ? [20, 45, 20, 45, 20] : 15)
   speak('Плюс ' + pair.points + '. Счёт ' + r.current.score)
-  render(Infinity, pair.removed)
+  render(Infinity, pair.removed, [selected, i])
   if (effect) playEffect(effect, pair.points)
   if (keyboard) focusNear(i)
 }
@@ -238,10 +253,21 @@ function rewind() {
   sound(440, 349)
 }
 
+// Stop Add/Hint scrolling and remember the position before native button focus.
+board.addEventListener('pointerdown', event => {
+  press = { target: event.target, top: scroll.scrollTop }
+  scroll.scrollTo({ top: press.top, behavior: 'auto' })
+})
+// A pan belongs to the browser. Never move it back to the start of the gesture.
+board.addEventListener('pointercancel', () => { press = null })
 board.addEventListener('click', event => {
   const tile = (event.target as Element).closest<HTMLElement>('[data-i]')
-  if (tile) choose(Number(tile.dataset.i))
-  else if (selected >= 0) {
+  const tap = press?.target === event.target ? press : null
+  press = null
+  if (tile) {
+    choose(Number(tile.dataset.i), !tap && event.detail === 0 && document.activeElement === tile)
+    if (tap && scroll.scrollTop !== tap.top) scroll.scrollTop = tap.top
+  } else if (selected >= 0) {
     selected = -1
     suggestion = null
     updateSelection()
