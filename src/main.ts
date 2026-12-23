@@ -1,11 +1,13 @@
 import './style.css'
 import './connection.css'
+import './reward.css'
 import { makeEffect } from './connection.ts'
 import { WIDTH, deal, hint, match, refill, status, type Pair, type Position } from './game.ts'
-import { advance, dayKey, load, persist, start, undo } from './storage.ts'
+import { advance, dayKey, load, monthProgress, persist, start, undo } from './storage.ts'
 import { icon, type Icon } from './icons.ts'
 import { calendar, confirmRestart, dateLabel, number, result, rules, settings } from './dialogs.ts'
 import { play } from './audio.ts'
+import { letter, reward } from './reward.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const button = (id: string) => el(id) as HTMLButtonElement
@@ -26,6 +28,9 @@ month.setDate(1)
 let offline = import.meta.env.PROD ? 'Подготовка к игре без сети…' : 'Режим разработки'
 let noticeTimer = 0
 let terminalTimer = 0
+let rewardTimer = 0
+let pendingReward = ''
+let rewardMonth = ''
 let screen = ''
 const cell = (i: number) => board.children[i] as HTMLButtonElement
 const sound = (...tones: number[]) => { if (save.sound) play(tones) }
@@ -39,7 +44,9 @@ document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i => {
 function theme() {
   const night = save.theme === 'dark' || (save.theme === 'auto' && dark.matches)
   document.documentElement.dataset.theme = night ? 'dark' : 'light'
-  document.querySelector('meta[name=theme-color]')!.setAttribute('content', night ? '#301d50' : '#8053a9')
+  document.documentElement.toggleAttribute('data-sunset', !!save.sunset)
+  document.querySelector('meta[name=theme-color]')!.setAttribute('content',
+    save.sunset ? '#251637' : night ? '#301d50' : '#8053a9')
   const s = button('sound')
   s.innerHTML = icon(save.sound ? 'sound' : 'muted')
   s.setAttribute('aria-pressed', String(save.sound))
@@ -66,15 +73,66 @@ function store() {
 }
 
 function show(name: string, content: string) {
+  clearTimeout(rewardTimer)
   screen = name
+  dialog.dataset.screen = name
+  delete dialog.dataset.phase
   el('content').innerHTML = content
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
 }
 
+function showLetter(key: string) {
+  show('letter', letter(key))
+  el('modal-title').focus({ preventScroll: true })
+}
+
+function openReward(key: string) {
+  const { count, total } = monthProgress(save.completed, key)
+  if (count !== total) return
+  rewardMonth = key
+  pendingReward = ''
+  if (save.openedLetters?.includes(key)) {
+    showLetter(key)
+  } else {
+    show('reward', reward(key, total))
+    dialog.querySelector<HTMLButtonElement>('.seal-tile')?.focus({ preventScroll: true })
+  }
+}
+
+function selectRewardTile(tile: HTMLElement) {
+  if (screen !== 'reward' || dialog.dataset.phase === 'opening') return
+  const other = dialog.querySelector<HTMLButtonElement>('.seal-tile[aria-pressed=true]')
+  if (!other || other === tile) {
+    tile.setAttribute('aria-pressed', String(!other))
+    if (!other) {
+      sound(659)
+      vibrate(12)
+    }
+    return
+  }
+
+  tile.setAttribute('aria-pressed', 'true')
+  dialog.dataset.phase = 'opening'
+  save.openedLetters ??= []
+  save.openedLetters.push(rewardMonth)
+  save.sunset = true
+  store()
+  theme()
+  sound(659, 784, 988, 1175, 1319, 1568)
+  vibrate([18, 35, 18, 35, 55])
+  const revealLetter = () => { if (dialog.open) showLetter(rewardMonth) }
+  if (motion.matches) revealLetter()
+  else rewardTimer = window.setTimeout(revealLetter, 870)
+}
+
 function finish() {
   const p = run().current
   const s = status(p)
+  if (pendingReward && s === 'cleared') {
+    openReward(pendingReward)
+    return
+  }
   if (s === 'lost' || s === 'cleared') {
     show('result', result(p, save.active, s === 'cleared', !!run().history.length))
   }
@@ -201,10 +259,17 @@ function choose(i: number, keyboard: boolean) {
   const state = status(r.current)
   if (!save.active) save.best = Math.max(save.best, r.current.score)
   else if (state === 'cleared') {
+    const newDay = !Object.hasOwn(save.completed, save.active)
     save.completed[save.active] = Math.max(save.completed[save.active] || 0, r.current.score)
     r.history = []
+    if (newDay) {
+      const key = save.active.slice(0, 7)
+      const { count, total } = monthProgress(save.completed, key)
+      if (count === total) pendingReward = key
+    }
   }
-  if (state === 'cleared') sound(523, 659, 784, 1047)
+  if (pendingReward) sound(523, 659, 784, 988, 1047, 1319)
+  else if (state === 'cleared') sound(523, 659, 784, 1047)
   else if (pair.removed.length) sound(587, 740, 880)
   else sound(659, 880)
   vibrate(state === 'refill' || state === 'lost' ? [20, 45, 20, 45, 20] : 15)
@@ -231,6 +296,7 @@ function commit(position: Position) {
 }
 
 function resetView() {
+  pendingReward = ''
   dialog.close()
   scroll.scrollTop = 0
   render(0)
@@ -320,6 +386,10 @@ button('settings').onclick = openSettings
 button('sound').onclick = toggleSound
 button('rules').onclick = () => show('rules', rules)
 
+dialog.addEventListener('close', () => {
+  if (!dialog.open) clearTimeout(rewardTimer)
+})
+
 dialog.addEventListener('click', event => {
   const action = (event.target as Element).closest<HTMLElement>('[data-action]')
   if (event.target === dialog) { dialog.close(); return }
@@ -330,6 +400,7 @@ dialog.addEventListener('click', event => {
     case 'light': case 'dark': case 'auto':
       save.theme = id; theme(); store(); openSettings(); break
     case 'sound': toggleSound(); openSettings(); break
+    case 'sunset': save.sunset = !save.sunset; theme(); store(); openSettings(); break
     case 'vibration': save.vibration = !save.vibration; vibrate(25); store(); openSettings(); break
     case 'confirm': show('confirm', confirmRestart(save.active)); break
     case 'new': case 'reset-day':
@@ -354,6 +425,12 @@ dialog.addEventListener('click', event => {
     case 'today': goDay(dayKey()); break
     case 'classic': goClassic(); break
     case 'calendar': openCalendar(); break
+    case 'month-reward': openReward(dayKey(month).slice(0, 7)); break
+    case 'reward-pair': selectRewardTile(action); break
+    case 'reward-calendar':
+      month = new Date(rewardMonth + '-01T12:00:00')
+      showMonth()
+      break
   }
 })
 

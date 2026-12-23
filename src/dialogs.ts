@@ -1,5 +1,5 @@
 import { icon } from './icons.ts'
-import { dayKey, type Save } from './storage.ts'
+import { dayKey, monthProgress, type Save } from './storage.ts'
 import type { Position } from './game.ts'
 
 export const number = (n: number) => n.toLocaleString('ru-RU')
@@ -29,6 +29,8 @@ export function settings(save: Save, offline: string, saved: boolean) {
       const mode = ['auto', 'light', 'dark'][i]
       return `<button aria-pressed="${save.theme === mode}" data-action="${mode}">${name}</button>`
     }).join('')}</div>
+    ${save.openedLetters?.length ?
+      `<button class="switch" role="switch" aria-checked="${!!save.sunset}" data-action="sunset">Фон «Лавандовый закат»<span></span></button>` : ''}
     ${toggle('sound', 'Звук')}
     ${'vibrate' in navigator ? toggle('vibration', 'Вибрация') : ''}
     <div class="info" id="offline">${offline}</div>
@@ -43,14 +45,12 @@ export function confirmRestart(day: string) {
 }
 
 export function calendar(save: Save, month: Date) {
-  const year = month.getFullYear()
   const m = month.getMonth()
-  const total = new Date(year, m + 1, 0).getDate()
   const key = dayKey(month).slice(0, 7)
+  const { count, total } = monthProgress(save.completed, key)
   const today = dayKey()
   const scores = Object.entries(save.completed).filter(([d]) => d.startsWith(key))
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-  const count = scores.length
   const days = Array.from({ length: total }, (_, i) => {
     const day = key + '-' + String(i + 1).padStart(2, '0')
     const done = day in save.completed
@@ -71,6 +71,9 @@ export function calendar(save: Save, month: Date) {
     <div class="medals">
       <strong>${season} коллекция · ${count} из ${total}</strong>
       <div>${[3, 7, 14, total].map(n => `<span class="${n <= count ? 'earned' : ''}">${icon(n === total ? 'trophy' : 'star')}${n}</span>`).join('')}</div>
+      ${count === total
+        ? action('month-reward', save.openedLetters?.includes(key) ? 'Перечитать письмо' : 'Открыть награду')
+        : '<p class="month-secret">В этом месяце спрятана ещё одна пара.</p>'}
     </div>
     ${count ? `<details class="ranking"><summary>Личный турнир за месяц</summary>
       <p class="info">Три лучших результата за разные дни. Переиграйте задачу, чтобы поднять её в таблице.</p>

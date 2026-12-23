@@ -1,0 +1,272 @@
+[data-sunset] #landscape {
+  background: #251637 url(/lavender-sunset.webp) 48% center / cover no-repeat;
+}
+[data-sunset] #landscape img,
+[data-sunset] #landscape::before { visibility: hidden }
+
+.month-secret {
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+dialog:is([data-screen=reward], [data-screen=letter]) {
+  width: min(660px, calc(100vw - 24px));
+  background: #1d132f;
+  color: #fff3e0;
+  border: 1px solid #dcb4ec70;
+  box-shadow: 0 24px 100px #100719c9;
+}
+dialog:is([data-screen=reward], [data-screen=letter])::backdrop {
+  background: #190e2acc;
+}
+dialog:is([data-screen=reward], [data-screen=letter]) .sheet { padding: 0 }
+dialog:is([data-screen=reward], [data-screen=letter]) button.close {
+  z-index: 4;
+  top: 10px;
+  right: 10px;
+  border: 1px solid #fff3e050;
+  border-radius: 50%;
+  background: #1d132fcc;
+  color: #fff3e0;
+}
+dialog:is([data-screen=reward], [data-screen=letter]) .close > .icon {
+  position: static;
+  width: 21px;
+  height: 21px;
+}
+.reward-scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 29px;
+  min-height: min(550px, 82svh);
+  padding: clamp(52px, 10vh, 85px) 18px clamp(36px, 7vh, 61px);
+  overflow: hidden;
+  text-align: center;
+  background:
+    linear-gradient(180deg, #1d132fbd, #1d132f44 54%, #1d132f77),
+    url(/lavender-sunset.webp) 48% center / cover no-repeat;
+}
+.reward-scene::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  border: 1px solid #fff3e032;
+  border-radius: 21px;
+  pointer-events: none;
+}
+.reward-heading { z-index: 1; text-shadow: 0 2px 18px #190e2a }
+.reward-date {
+  margin: 0 0 14px;
+  color: #ffe0aa;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: .07em;
+}
+.reward-date:first-letter { text-transform: uppercase }
+.reward-date span { padding: 0 3px }
+.reward-scene h2 {
+  margin: 0;
+  font: normal clamp(32px, 8.6vw, 55px)/1.04 Georgia, serif;
+  letter-spacing: -.035em;
+}
+#reward-instruction { margin: 10px 0 0; color: #fff3e0 }
+.reward-fireflies {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.reward-fireflies i {
+  position: absolute;
+  left: var(--left);
+  top: var(--top);
+  width: var(--size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff1b2;
+  box-shadow: 0 0 9px 2px #ffc47d99;
+  animation: firefly 4.8s var(--delay) ease-in-out infinite alternate;
+}
+.reward-envelope {
+  position: relative;
+  width: min(320px, 85%);
+  aspect-ratio: 1.68;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  perspective: 700px;
+  border-radius: 10px 10px 17px 17px;
+  border: 1px solid #f3bed595;
+  background: linear-gradient(155deg, #9f6a9c, #694066 69%, #975b85);
+  box-shadow: 0 20px 44px #15071eb5, 0 0 45px #f7a4da47;
+  animation: envelope-arrive .66s cubic-bezier(.15,.7,.25,1) both;
+}
+.reward-envelope::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    linear-gradient(to top right, transparent 49.5%, #eeb7cd55 50%, transparent 50.6%) bottom left / 50% 69% no-repeat,
+    linear-gradient(to top left, transparent 49.5%, #eeb7cd55 50%, transparent 50.6%) bottom right / 50% 69% no-repeat;
+}
+.envelope-flap {
+  position: absolute;
+  inset: 0 0 24%;
+  z-index: -1;
+  border-radius: 9px 9px 0 0;
+  transform-origin: top;
+  clip-path: polygon(0 0, 100% 0, 100% 16%, 51% 99%, 49% 99%, 0 16%);
+  background: linear-gradient(170deg, #eab9d4, #ba80ac 51%, #c681a7 85%, #f5c2d5);
+}
+.seal-pair {
+  display: grid;
+  grid-template-columns: minmax(48px, 64px) 22px minmax(48px, 64px);
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 21px;
+}
+.seal-pair span { color: #ffe0aa; text-shadow: 0 0 12px #fff3e0 }
+.seal-tile {
+  aspect-ratio: 1;
+  border-radius: 15px;
+  border: 1px solid #fff1e0;
+  color: #593659;
+  background: linear-gradient(148deg, #fff4e3, #f8c5dc);
+  box-shadow: 0 4px #a35e89, 0 8px 18px #45214770, inset 0 0 0 3px #ffffff38;
+  font-size: clamp(27px, 6vw, 34px);
+  font-weight: 950;
+}
+.seal-tile[aria-pressed=true] {
+  color: #351c40;
+  background: linear-gradient(148deg, #fff4cc, #ffc886);
+  box-shadow: 0 3px #bc684f, 0 0 24px #ffd79dbb;
+}
+.seal-ripple, .seal-sparks {
+  position: absolute;
+  top: calc(50% + 10px);
+  left: 50%;
+  pointer-events: none;
+}
+.seal-ripple {
+  width: 58px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #ffe4b2;
+  box-shadow: 0 0 22px #ffc890, inset 0 0 15px #ffc890;
+  opacity: 0;
+}
+.seal-sparks i {
+  position: absolute;
+  width: 7px;
+  aspect-ratio: 1;
+  background: #ffe0a6;
+  box-shadow: 0 0 10px #ffc799;
+  opacity: 0;
+}
+.seal-sparks i:nth-child(3n) { background: #f4a8d7; width: 4px }
+.seal-sparks i:nth-child(2n) { border-radius: 50% }
+[data-phase=opening] .seal-ripple { animation: seal-ripple .58s .32s ease-out both }
+[data-phase=opening] .seal-sparks i { animation: seal-spark .52s calc(.32s + var(--delay)) ease-out both }
+[data-phase=opening] .envelope-flap { animation: flap-open .52s .31s cubic-bezier(.16,.78,.28,1) both }
+[data-phase=opening] .seal-pair span { animation: seal-flash .5s .23s ease-out both }
+[data-phase=opening] .seal-tile {
+  pointer-events: none;
+  animation: seal-join .54s ease-in both;
+}
+[data-side=left] { --join: 46px; --tilt: -10deg }
+[data-side=right] { --join: -46px; --tilt: 10deg }
+
+.letter-scene { gap: 20px; padding-block: 60px 30px }
+.reward-letter {
+  width: min(400px, 100%);
+  padding: 25px clamp(15px, 5vw, 38px) 27px;
+  border: 1px solid #ffeddd;
+  border-radius: 13px 13px 28px 13px;
+  color: #513051;
+  background:
+    radial-gradient(ellipse at 12% 2%, #f3c7d7, transparent 42%),
+    linear-gradient(145deg, #fff1e2, #fbe2db);
+  box-shadow: 0 25px 46px #1c102ca8, inset 0 0 0 6px #fff8f05c;
+  animation: letter-rise .7s cubic-bezier(.18,.75,.29,1) backwards;
+}
+.letter-seal {
+  width: 43px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  color: #773955;
+  background: #f5c8ca;
+  box-shadow: inset 0 0 0 3px #f1a9b633, 0 1px 5px #8a44552a;
+  font-size: 19px;
+}
+.reward-letter h2 { font-size: clamp(34px, 9.5vw, 52px); outline: none }
+.reward-letter .reward-date { color: #835467; margin-bottom: 8px }
+.reward-letter p:not(.reward-date) {
+  margin: 13px 0 0;
+  font: 400 clamp(16px, 4vw, 19px)/1.4 Georgia, serif;
+  text-wrap: pretty;
+}
+.letter-actions {
+  width: min(400px, 100%);
+  animation: letter-rise .45s .26s ease-out backwards;
+}
+.letter-actions p {
+  margin: 0 0 9px;
+  font-size: 14px;
+  text-shadow: 0 1px 4px #140b20, 0 1px 10px #140b20;
+}
+.letter-actions button {
+  min-height: 44px;
+  padding: 0 24px;
+  border: 1px solid #efd6ec8a;
+  border-radius: 13px;
+  background: #261537eb;
+  color: #fff3e0;
+}
+
+@keyframes firefly {
+  from { opacity: .18; transform: translate(-4px, 7px) }
+  to { opacity: .9; transform: translate(7px, -13px) }
+}
+@keyframes envelope-arrive {
+  from { opacity: 0; transform: translateY(28px) rotate(-5deg) scale(.93) }
+  to { opacity: 1; transform: none }
+}
+@keyframes seal-join {
+  27% { transform: translateX(calc(var(--join) * -.16)) translateY(-4px) rotate(var(--tilt)); opacity: 1 }
+  70% { transform: translateX(var(--join)) scale(.72); opacity: 1 }
+  to { transform: translateX(var(--join)) scale(.15); opacity: 0 }
+}
+@keyframes seal-ripple {
+  from { opacity: .94; transform: translate(-50%, -50%) scale(.3) }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(5.6) }
+}
+@keyframes seal-spark {
+  from { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) }
+  to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(150deg) scale(.3) }
+}
+@keyframes seal-flash {
+  from { opacity: 1; transform: scale(1) }
+  30% { opacity: 1; transform: scale(3) }
+  to { opacity: 0; transform: scale(.2) }
+}
+@keyframes flap-open { to { transform: rotateX(168deg) } }
+@keyframes letter-rise {
+  from { opacity: 0; transform: translateY(26px) rotate(-2deg) scale(.96) }
+  to { opacity: 1; transform: none }
+}
+@media (max-width: 430px) {
+  .reward-scene { min-height: 454px; gap: 24px }
+  .letter-scene { gap: 17px; padding-inline: 16px }
+  .reward-envelope { width: min(286px, 93%) }
+}

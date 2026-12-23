@@ -14,6 +14,8 @@ export interface Save {
   completed: Record<string, number>
   best: number
   theme: Theme
+  sunset?: boolean
+  openedLetters?: string[]
   sound: boolean
   vibration: boolean
 }
@@ -21,6 +23,16 @@ export interface Save {
 export function dayKey(date = new Date()): string {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map(x => String(x).padStart(2, '0')).join('-')
+}
+
+export function monthProgress(completed: Save['completed'], month: string) {
+  const [year, index] = month.split('-').map(Number)
+  const total = new Date(year, index, 0).getDate()
+  let count = 0
+  for (let day = 1; day <= total; day++) {
+    if (Object.hasOwn(completed, month + '-' + String(day).padStart(2, '0'))) count++
+  }
+  return { count, total }
 }
 
 export function start(day = ''): Run {
@@ -67,7 +79,14 @@ export function restore(raw: string | null): Save {
           Object.entries(data.daily).every(([day, r]) => datePattern.test(day) && validRun(r)) &&
           data.completed && typeof data.completed === 'object' && !Array.isArray(data.completed) &&
           Object.entries(data.completed).every(([d, n]) => datePattern.test(d) && natural(n)) &&
-          (data.active === '' || (datePattern.test(data.active) && data.daily[data.active]))) return data
+          (data.active === '' || (datePattern.test(data.active) && data.daily[data.active]))) {
+        if (typeof data.sunset !== 'boolean') delete data.sunset
+        if (!Array.isArray(data.openedLetters) ||
+            !data.openedLetters.every(month => typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month))) {
+          delete data.openedLetters
+        }
+        return data
+      }
     } catch { /* broken or incomplete JSON */ }
   }
   return { classic: start(), daily: {}, completed: {}, active: '', best: 0,

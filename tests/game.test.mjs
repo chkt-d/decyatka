@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { WIDTH, REFILLS, canMatch, compatible, moves, status, match, refill, hint, deal } from '../src/game.ts'
-import { restore, advance, undo, dayKey, start } from '../src/storage.ts'
+import { restore, advance, undo, dayKey, monthProgress, start } from '../src/storage.ts'
 
 const position = (board, refills = 4) => ({ board, score: 0, stage: 1, refills })
 const grid = (...lines) => lines.join('').split('').map(v => v === '.' ? 0 : Number(v))
@@ -167,5 +167,16 @@ test('дата локальная, задача повторяема, истор
   assert.deepEqual(restored.classic.current, first)
   for (const broken of ['null', '{', '{}', JSON.stringify({ ...save, classic: { current: position([11]) } })]) {
     assert.equal(status(restore(broken).classic.current), 'playing')
+  }
+})
+
+test('награда за месяц учитывает все действительные дни, включая високосный февраль', () => {
+  for (const [month, length] of [['2025-02', 28], ['2024-02', 29], ['2026-04', 30], ['2026-12', 31]]) {
+    const date = i => month + '-' + String(i).padStart(2, '0')
+    const completed = { '2026-01-01': 150, [date(0)]: 150, [date(length + 1)]: 150 }
+    for (let i = 1; i <= length; i++) if (i !== 2) completed[date(i)] = 150
+    assert.deepEqual(monthProgress(completed, month), { count: length - 1, total: length })
+    completed[date(2)] = 150
+    assert.deepEqual(monthProgress(completed, month), { count: length, total: length })
   }
 })
